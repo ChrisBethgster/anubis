@@ -78,16 +78,22 @@ func (c *OGTagCache) fetchHTMLDocumentWithCache(ctx context.Context, urlStr stri
 	// Check content type
 	ct := resp.Header.Get("Content-Type")
 	if ct == "" {
+		// Cache empty result to not spam the server, content-type is missing
+		_ = c.cache.Set(ctx, cacheKey, emptyMap, c.ogTimeToLive)
 		return nil, fmt.Errorf("missing Content-Type header")
 	} else {
 		mediaType, _, err := mime.ParseMediaType(ct)
 		if err != nil {
 			slog.DebugContext(ctx, "og: malformed Content-Type header", "url", urlStr, "contentType", ct)
+			// Cache empty result to not spam the server, content-type isn't malformed
+			_ = c.cache.Set(ctx, cacheKey, emptyMap, c.ogTimeToLive)
 			return nil, fmt.Errorf("%w malformed Content-Type header: %w", ErrOgHandled, err)
 		}
 
 		if mediaType != "text/html" && mediaType != "application/xhtml+xml" {
 			slog.DebugContext(ctx, "og: unsupported Content-Type", "url", urlStr, "contentType", mediaType)
+			// Cache empty result to not spam the server, content-type is unsupported
+			_ = c.cache.Set(ctx, cacheKey, emptyMap, c.ogTimeToLive)
 			return nil, fmt.Errorf("%w unsupported Content-Type: %s", ErrOgHandled, mediaType)
 		}
 	}
